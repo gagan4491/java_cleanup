@@ -1,0 +1,78 @@
+---
+
+- name: installing dependencies (gnupg)
+  ansible.builtin.apt:
+    name:
+      - gnupg
+      - gnupg2
+
+# ============================
+- name: Ensure /usr/lib/jvm exists
+  file:
+    path: /usr/lib/jvm
+    state: directory
+    mode: '0755'
+
+# ============================
+- name: Add Azul Zulu repo GPG key
+  apt_key:
+    url: https://repos.azul.com/zulu/azul-repo.key
+    state: present
+
+# ============================
+- name: Add Azul Zulu repo
+  apt_repository:
+    repo: "deb https://repos.azul.com/zulu/deb stable main"
+    filename: azul-zulu
+    state: present
+
+# ============================
+- name: Update apt cache
+  apt:
+    update_cache: yes
+
+# ============================
+- name: Install Zulu Java 8 packages
+  apt:
+    name:
+      - zulu8-jdk
+#      - zulu8-jre
+    state: present
+
+
+- name: Detect installed Zulu Java directory
+  find:
+    paths: /usr/lib/jvm
+    file_type: directory
+    patterns: "zulu8*"
+  register: zulu_dirs
+
+- name: Fail if no Zulu JVM directory found
+  fail:
+    msg: "No Zulu JVM directory found in /usr/lib/jvm"
+  when: zulu_dirs.matched == 0
+
+
+# ============================
+- name: Register java alternative
+  alternatives:
+    name: java
+    link: /usr/bin/java
+    path: "{{ zulu_dirs.files[0].path }}/bin/java"
+    priority: 200
+
+- name: Register javac alternative
+  alternatives:
+    name: javac
+    link: /usr/bin/javac
+    path: "{{ zulu_dirs.files[0].path }}/bin/javac"
+    priority: 200
+  ignore_errors: yes   # JRE only case
+
+# ============================
+- name: Create symlink /usr/lib/jvm/default-java -> Zulu JVM
+  file:
+    src: "{{ zulu_dirs.files[0].path }}"
+    dest: /usr/lib/jvm/default-java
+    state: link
+    force: yes   # Ensures idempotency

@@ -1,0 +1,64 @@
+- name: Remove all Java related packages
+  apt:
+    name:
+      - openjdk-8-*
+      - openjdk-11-*
+      - openjdk-17-*
+      - openjdk-21-*
+      - default-jdk
+      - default-jdk-headless
+      - default-jre
+      - default-jre-headless
+      - java-common
+      - oracle-java8-installer
+      - oracle-java*
+    state: absent
+    purge: yes
+  ignore_errors: yes
+
+
+- name: Remove Java directories under /usr/lib/jvm
+  file:
+    path: "{{ item }}"
+    state: absent
+  with_fileglob:
+    - /usr/lib/jvm/java*
+    - /usr/lib/jvm/jre*
+    - /usr/lib/jvm/jdk*
+    - /usr/lib/jvm/*java*
+    - /usr/lib/jvm/*jdk*
+    - /usr/lib/jvm/*jre*
+    - /usr/lib/jvm/*openjdk*
+    - /usr/lib/jvm/*zulu*
+    - /usr/lib/jvm/*temurin*
+    - /usr/lib/jvm/*oracle*
+  ignore_errors: yes
+
+
+- name: Check if java alternative exists
+  command: update-alternatives --display java
+  register: java_alt
+  ignore_errors: yes
+
+- name: Remove java alternatives
+  command: update-alternatives --remove-all java
+  when: java_alt.rc == 0
+  ignore_errors: yes
+
+
+- name: Check if javac alternative exists
+  command: update-alternatives --display javac
+  register: javac_alt
+  ignore_errors: yes
+
+- name: Remove javac alternatives
+  command: update-alternatives --remove-all javac
+  when: javac_alt.rc == 0
+  ignore_errors: yes
+
+
+- name: Ensure /usr/lib/jvm exists
+  file:
+    path: /usr/lib/jvm
+    state: directory
+    mode: '0755'
